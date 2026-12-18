@@ -21,11 +21,11 @@ jobs:
         uses: actions/checkout@v4
         with:
           path: probe
-      - name: Get V at the commit that merged vlang/v#34822
+      - name: Get V at the commit the fix is written on
         uses: actions/checkout@v4
         with:
           repository: vlang/v
-          ref: f7476405d56bf772d21bbce7a706542e303857db
+          ref: b7df3f4a05437f5bada26ab6b5f484964a074efc
           path: v
       - name: Build V
         working-directory: v
@@ -34,17 +34,32 @@ jobs:
       - name: Windows version
         shell: cmd
         run: ver
-      - name: Run the probe
+      - name: Without the fix, run the probe
         working-directory: v
         shell: cmd
         run: v.exe run ..\probe\unc_probe.vsh
-      - name: Run the device-name probe
-        if: always()
-        working-directory: v
-        shell: cmd
-        run: v.exe run ..\probe\devnames_probe.vsh
-      - name: Run the test file itself
+      - name: Without the fix, run the test file (expected to fail)
         if: always()
         working-directory: v
         shell: cmd
         run: v.exe test vlib\os\mkdir_device_prefix_windows_test.v
+      - name: Apply the fix
+        if: always()
+        working-directory: v
+        shell: cmd
+        run: git apply ..\probe\fix.patch && git diff --stat
+      - name: With the fix, run the probe
+        if: always()
+        working-directory: v
+        shell: cmd
+        run: v.exe run ..\probe\unc_probe.vsh
+      - name: With the fix, run the test file
+        if: always()
+        working-directory: v
+        shell: cmd
+        run: v.exe test vlib\os\mkdir_device_prefix_windows_test.v
+      - name: With the fix, run the vlib/os tests
+        if: always()
+        working-directory: v
+        shell: cmd
+        run: v.exe test vlib\os

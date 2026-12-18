@@ -1,0 +1,62 @@
+diff --git a/vlib/os/mkdir_device_prefix_windows_test.v b/vlib/os/mkdir_device_prefix_windows_test.v
+index 9533566a1b..3e2d36b510 100644
+--- a/vlib/os/mkdir_device_prefix_windows_test.v
++++ b/vlib/os/mkdir_device_prefix_windows_test.v
+@@ -244,3 +244,29 @@ fn test_a_prefix_without_a_root_makes_nothing() {
+ 		}
+ 	}
+ }
++
++// Windows reports success for a device that holds no folders, such as `NUL`, and makes nothing.
++// Which devices do so depends on the computer and on the account: `\\?\UNC` is one of them for an
++// administrator. A folder that is not there afterwards is an error.
++fn test_a_success_that_made_no_folder_is_an_error() {
++	folder := new_folder('no_folder')!
++	os.chdir(folder)!
++	nul_paths := ['\\\\?\\NUL', '\\\\.\\NUL', '//?/NUL', '\\\\?\\nul\\', '\\\\?\\NUL\\a']
++	// `\\?\PIPE\` is a directory, the one that holds the named pipes, so mkdir_all has nothing to
++	// make there.
++	mut mkdir_paths := nul_paths.clone()
++	mkdir_paths << ['\\\\?\\PIPE', '\\\\.\\CONIN$']
++	for path in mkdir_paths {
++		mut code := 0
++		os.mkdir(path) or { code = err.code() }
++		assert code == 123, path
++		assert os.ls(folder)! == [], path
++	}
++	for path in nul_paths {
++		mut code := 0
++		os.mkdir_all(path) or { code = err.code() }
++		assert code == 123, path
++		assert !os.exists(path), path
++		assert os.ls(folder)! == [], path
++	}
++}
+diff --git a/vlib/os/os_windows.c.v b/vlib/os/os_windows.c.v
+index 36e951661b..c8abab2924 100644
+--- a/vlib/os/os_windows.c.v
++++ b/vlib/os/os_windows.c.v
+@@ -1282,7 +1282,8 @@ fn walk_dir_children_windows(cpath string, listed bool) ![]WalkDirPending {
+ // mkdir creates a new directory with the specified path.
+ // After `\\?\` Windows takes every name as it is: `\\?\C:\a.` makes `a.`, where `C:\a.` makes `a`,
+ // and `..` or a doubled separator between names is an error. A `/` in such a path still counts
+-// as `\`.
++// as `\`. A path after `\\?\` or `\\.\` where Windows reports success and makes no directory, such
++// as `\\?\NUL`, is an error with code 123.
+ pub fn mkdir(path string, params MkdirParams) ! {
+ 	if path == '.' {
+ 		return
+@@ -1300,6 +1301,13 @@ pub fn mkdir(path string, params MkdirParams) ! {
+ 		return error_with_code('mkdir failed for "${apath}", because CreateDirectory returned: ' +
+ 			get_error_msg(error_num), error_num)
+ 	}
++	// For a device that holds no directories, such as `\\?\NUL`, CreateDirectory reports success
++	// and makes nothing. Which devices do so depends on the computer and the account.
++	if has_device_prefix(apath) && !is_dir(apath) {
++		// 123 is ERROR_INVALID_NAME, which CreateDirectory returns for `\\?\UNC\`.
++		return error_with_code('mkdir failed for "${apath}", because CreateDirectory made no directory there',
++			123)
++	}
+ }
+ 
+ // Ref - https://docs.microsoft.com/en-us/cpp/c-runtime-library/reference/get-osfhandle?view=vs-2019
