@@ -53,6 +53,11 @@ jobs:
         working-directory: v
         shell: cmd
         run: v.exe run ..\probe\unc_probe.vsh
+      - name: With the fix, try mkdir on every device name (a row with mkdir=OK after=false is a miss)
+        if: always()
+        working-directory: v
+        shell: cmd
+        run: v.exe run ..\probe\devnames_probe.vsh
       - name: With the fix, run the test file
         if: always()
         working-directory: v
