@@ -1,7 +1,7 @@
 name: UNC prefix probe
 
 # Throwaway: prints what Windows returns for a device prefix with no root after it.
-# It sits at the path of an existing workflow only so that it can be started by hand on the fork.
+# It is started by hand. The file name is left from an attempt to run it on a fork of vlang/v.
 on:
   workflow_dispatch:
 
@@ -38,6 +38,11 @@ jobs:
         working-directory: v
         shell: cmd
         run: v.exe run ..\probe\unc_probe.vsh
+      - name: Run the device-name probe
+        if: always()
+        working-directory: v
+        shell: cmd
+        run: v.exe run ..\probe\devnames_probe.vsh
       - name: Run the test file itself
         if: always()
         working-directory: v
