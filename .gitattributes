@@ -1,0 +1,2 @@
+# The patch is applied to files with LF line ends, so a checkout must not rewrite its own.
+fix.patch -text
